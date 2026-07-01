@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Visitor Info</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+<style>
+  /* ── Tokens ── */
+  :root {
+    --navy:       #080d1a;
+    --card:       #0f1629;
+    --card-edge:  #1c2540;
+    --amber:      #f0b429;
+    --amber-glow: rgba(240,180,41,0.18);
+    --teal:       #2dd4bf;
+    --text:       #dde3ef;
+    --dim:        #6b7799;
+    --scan-h:     2px;
+    --radius:     10px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--navy);
+    color: var(--text);
+    font-family: "Space Grotesk", sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem 1rem;
+    overflow-x: hidden;
+  }
+
+  /* ── Grid dots background ── */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background-image:
+      radial-gradient(circle, rgba(240,180,41,0.07) 1px, transparent 1px);
+    background-size: 32px 32px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .page { position: relative; z-index: 1; width: 100%; max-width: 520px; }
+
+  /* ── Header ── */
+  .header { text-align: center; margin-bottom: 2.5rem; }
+  .eyebrow {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--amber);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    margin-bottom: 0.75rem;
+  }
+  .eyebrow::before,
+  .eyebrow::after {
+    content: "";
+    height: 1px;
+    width: 36px;
+    background: var(--amber);
+    opacity: 0.5;
+  }
+  h1 {
+    font-size: clamp(1.6rem, 5vw, 2rem);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+  }
+  h1 span { color: var(--amber); }
+  .sub {
+    margin-top: 0.5rem;
+    font-size: 0.88rem;
+    color: var(--dim);
+  }
+
+  /* ── Card ── */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--card-edge);
+    border-radius: var(--radius);
+    padding: 0;
+    overflow: hidden;
+    position: relative;
+    box-shadow: 0 0 60px rgba(0,0,0,0.6), 0 0 0 1px rgba(240,180,41,0.06);
+  }
+
+  /* Scan line */
+  .scan-line {
+    position: absolute;
+    left: 0; right: 0;
+    height: var(--scan-h);
+    background: linear-gradient(90deg,
+      transparent, var(--amber), var(--teal), var(--amber), transparent);
+    opacity: 0;
+    z-index: 10;
+    pointer-events: none;
+    box-shadow: 0 0 12px 2px var(--amber);
+  }
+  .scan-line.running {
+    animation: scan 1.4s cubic-bezier(0.4, 0, 0.6, 1) forwards;
+  }
+  @keyframes scan {
+    0%   { top: 0%;   opacity: 0; }
+    5%   { opacity: 1; }
+    95%  { opacity: 1; }
+    100% { top: 100%; opacity: 0; }
+  }
+
+  /* ── Card header bar ── */
+  .card-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.85rem 1.25rem;
+    border-bottom: 1px solid var(--card-edge);
+    background: rgba(255,255,255,0.02);
+  }
+  .dots { display: flex; gap: 0.45rem; }
+  .dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--card-edge);
+  }
+  .dot:nth-child(1) { background: #ff5f57; }
+  .dot:nth-child(2) { background: #febc2e; }
+  .dot:nth-child(3) { background: #28c840; }
+  .card-bar-label {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.7rem;
+    color: var(--dim);
+    letter-spacing: 0.04em;
+  }
+  .status-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--dim);
+    transition: background 0.4s;
+  }
+  .status-dot.live {
+    background: #28c840;
+    box-shadow: 0 0 6px #28c840;
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  /* ── Fields ── */
+  .fields { padding: 0.5rem 0 0.75rem; }
+
+  .field {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid var(--card-edge);
+    opacity: 0;
+    transform: translateY(6px);
+    transition: opacity 0.4s ease, transform 0.4s ease;
+  }
+  .field:last-child { border-bottom: none; }
+  .field.revealed { opacity: 1; transform: none; }
+
+  .field-icon {
+    width: 36px; height: 36px;
+    flex-shrink: 0;
+    border-radius: 8px;
+    background: rgba(240,180,41,0.08);
+    border: 1px solid rgba(240,180,41,0.15);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1rem;
+  }
+  .field-body { flex: 1; min-width: 0; }
+  .field-label {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--dim);
+    margin-bottom: 0.25rem;
+  }
+  .field-value {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.95rem;
+    color: var(--text);
+    word-break: break-all;
+  }
+  .field-value.loading {
+    color: var(--dim);
+    font-style: italic;
+  }
+  .badge {
+    display: inline-block;
+    background: rgba(45,212,191,0.12);
+    border: 1px solid rgba(45,212,191,0.25);
+    color: var(--teal);
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 0.18rem 0.5rem;
+    border-radius: 4px;
+    margin-right: 0.4rem;
+  }
+
+  /* ── Card footer ── */
+  .card-foot {
+    padding: 0.75rem 1.25rem;
+    border-top: 1px solid var(--card-edge);
+    background: rgba(255,255,255,0.015);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+  .card-foot span {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.68rem;
+    color: var(--dim);
+    letter-spacing: 0.03em;
+  }
+  #ts { color: var(--amber); }
+
+  /* ── Note ── */
+  .note {
+    margin-top: 1.5rem;
+    font-size: 0.78rem;
+    color: var(--dim);
+    line-height: 1.6;
+    text-align: center;
+  }
+  .note strong { color: var(--text); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .field { transition: none; }
+    .scan-line { animation: none !important; opacity: 0 !important; }
+  }
+
+  @media (max-width: 420px) {
+    .card-foot { flex-direction: column; align-items: flex-start; }
+  }
+</style>
+</head>
+<body>
+<main class="page">
+
+  <div class="header">
+    <p class="eyebrow">Connection scan</p>
+    <h1>What your browser <span>reveals</span></h1>
+    <p class="sub">Detected from your current request — no extensions needed.</p>
+  </div>
+
+  <div class="card" id="card">
+    <div class="scan-line" id="scan-line"></div>
+
+    <div class="card-bar">
+      <div class="dots">
+        <div class="dot"></div>
+        <div class="dot"></div>
+        <div class="dot"></div>
+      </div>
+      <span class="card-bar-label">visitor_info.live</span>
+      <div class="status-dot" id="status-dot"></div>
+    </div>
+
+    <div class="fields">
+      <div class="field" id="f-ip">
+        <div class="field-icon">🌐</div>
+        <div class="field-body">
+          <div class="field-label">IP Address</div>
+          <div class="field-value loading" id="v-ip">Fetching…</div>
+        </div>
+      </div>
+      <div class="field" id="f-browser">
+        <div class="field-icon">🧭</div>
+        <div class="field-body">
+          <div class="field-label">Browser</div>
+          <div class="field-value" id="v-browser">—</div>
+        </div>
+      </div>
+      <div class="field" id="f-os">
+        <div class="field-icon">💻</div>
+        <div class="field-body">
+          <div class="field-label">Operating System</div>
+          <div class="field-value" id="v-os">—</div>
+        </div>
+      </div>
+      <div class="field" id="f-device">
+        <div class="field-icon">📱</div>
+        <div class="field-body">
+          <div class="field-label">Device Type</div>
+          <div class="field-value" id="v-device">—</div>
+        </div>
+      </div>
+      <div class="field" id="f-lang">
+        <div class="field-icon">🗣️</div>
+        <div class="field-body">
+          <div class="field-label">Language</div>
+          <div class="field-value" id="v-lang">—</div>
+        </div>
+      </div>
+      <div class="field" id="f-tz">
+        <div class="field-icon">🕐</div>
+        <div class="field-body">
+          <div class="field-label">Timezone</div>
+          <div class="field-value" id="v-tz">—</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card-foot">
+      <span>Detected at <span id="ts">—</span></span>
+      <span id="isp-label">ISP loading…</span>
+    </div>
+  </div>
+
+  <p class="note">
+    <strong>What this page sees:</strong> your network IP, browser User-Agent (browser name, OS, device type), language, and timezone.
+    A website <strong>cannot</strong> see your device's actual hostname — browsers don't expose that for privacy reasons.
+    IP lookup uses <a href="https://ipapi.co" style="color:var(--amber);text-decoration:none">ipapi.co</a>.
+  </p>
+
+</main>
+
+<script>
+// ── Browser / OS / Device detection from User-Agent ──────────────────
+function detectBrowser(ua) {
+  if (/Edg\//.test(ua))       return "Microsoft Edge";
+  if (/OPR\/|Opera/.test(ua)) return "Opera";
+  if (/SamsungBrowser/.test(ua)) return "Samsung Internet";
+  if (/Chrome\//.test(ua))    return "Google Chrome";
+  if (/Firefox\//.test(ua))   return "Mozilla Firefox";
+  if (/Safari\//.test(ua))    return "Apple Safari";
+  return "Unknown Browser";
+}
+
+function detectBrowserVersion(ua) {
+  const patterns = [
+    [/Edg\/([\d.]+)/, "Edge"],
+    [/OPR\/([\d.]+)/, "Opera"],
+    [/SamsungBrowser\/([\d.]+)/, "Samsung Internet"],
+    [/Chrome\/([\d.]+)/, "Chrome"],
+    [/Firefox\/([\d.]+)/, "Firefox"],
+    [/Version\/([\d.]+).*Safari/, "Safari"],
+  ];
+  for (const [re] of patterns) {
+    const m = ua.match(re);
+    if (m) return m[1].split(".").slice(0, 2).join(".");
+  }
+  return "";
+}
+
+function detectOS(ua) {
+  if (/iPhone OS ([\d_]+)/.test(ua)) return "iOS " + ua.match(/iPhone OS ([\d_]+)/)[1].replace(/_/g, ".");
+  if (/iPad.*OS ([\d_]+)/.test(ua))  return "iPadOS " + ua.match(/CPU OS ([\d_]+)/)[1].replace(/_/g, ".");
+  if (/Android ([\d.]+)/.test(ua))   return "Android " + ua.match(/Android ([\d.]+)/)[1];
+  if (/Windows NT ([\d.]+)/.test(ua)) {
+    const map = {"10.0":"10/11","6.3":"8.1","6.2":"8","6.1":"7"};
+    const v = ua.match(/Windows NT ([\d.]+)/)[1];
+    return "Windows " + (map[v] || v);
+  }
+  if (/Mac OS X ([\d_]+)/.test(ua)) return "macOS " + ua.match(/Mac OS X ([\d_]+)/)[1].replace(/_/g, ".");
+  if (/Linux/.test(ua))   return "Linux";
+  if (/CrOS/.test(ua))    return "Chrome OS";
+  return "Unknown OS";
+}
+
+function detectDeviceType(ua) {
+  if (/iPad|Tablet/.test(ua))  return "Tablet";
+  if (/Mobi|Android|iPhone|iPod|BlackBerry|IEMobile|Opera Mini/.test(ua)) return "Mobile";
+  return "Desktop";
+}
+
+// ── Reveal animation ─────────────────────────────────────────────────
+function runScan() {
+  const scanLine = document.getElementById("scan-line");
+  const fields   = document.querySelectorAll(".field");
+  const statusDot = document.getElementById("status-dot");
+
+  scanLine.classList.add("running");
+
+  // Reveal fields staggered after scan starts
+  fields.forEach((f, i) => {
+    setTimeout(() => f.classList.add("revealed"), 300 + i * 140);
+  });
+
+  // Mark live after scan
+  setTimeout(() => statusDot.classList.add("live"), 1600);
+}
+
+// ── Main ─────────────────────────────────────────────────────────────
+async function init() {
+  const ua = navigator.userAgent;
+
+  const browser = detectBrowser(ua);
+  const version = detectBrowserVersion(ua);
+  const os      = detectOS(ua);
+  const device  = detectDeviceType(ua);
+  const lang    = navigator.language || "Unknown";
+  const tz      = Intl.DateTimeFormat().resolvedOptions().timeZone || "Unknown";
+  const ts      = new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"});
+
+  // Fill static fields
+  document.getElementById("v-browser").textContent = version ? `${browser} ${version}` : browser;
+  document.getElementById("v-os").textContent      = os;
+  document.getElementById("v-lang").textContent    = lang;
+  document.getElementById("v-tz").textContent      = tz;
+  document.getElementById("ts").textContent        = ts;
+
+  // Device type with badge
+  const deviceEl = document.getElementById("v-device");
+  const badge = document.createElement("span");
+  badge.className = "badge";
+  badge.textContent = device;
+  deviceEl.appendChild(badge);
+
+  // Start scan animation
+  runScan();
+
+  // Fetch IP + ISP
+  try {
+    const res  = await fetch("https://ipapi.co/json/");
+    const data = await res.json();
+
+    const ipEl = document.getElementById("v-ip");
+    ipEl.classList.remove("loading");
+    ipEl.textContent = data.ip || "Unavailable";
+
+    const ispEl = document.getElementById("isp-label");
+    if (data.org) ispEl.textContent = "ISP: " + data.org.replace(/^AS\d+\s*/, "");
+    else ispEl.textContent = "";
+  } catch (_) {
+    const ipEl = document.getElementById("v-ip");
+    ipEl.classList.remove("loading");
+    ipEl.textContent = "Unavailable (blocked or offline)";
+    document.getElementById("isp-label").textContent = "";
+  }
+}
+
+init();
+</script>
+</body>
+</html>
